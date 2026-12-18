@@ -17,7 +17,7 @@ from stela.helpers.stub import create_stela_stub
 from stela.main import StelaMain
 from stela.utils import evaluate_value, show_value
 
-__version__ = "9.0.6"
+__version__ = "10.0.0"
 
 _RESERVED_ATTRS = frozenset(
     {

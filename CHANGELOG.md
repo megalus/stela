@@ -1,6 +1,26 @@
 # CHANGELOG
 
 
+## v10.0.0 (2026-12-18)
+
+### Breaking
+
+* feat!: add Python 3.15 support, dependency version ranges and stricter configuration validation
+
+- add Python 3.15 to CI, package metadata and documentation
+- add version ranges for runtime, development and build dependencies
+- improve configuration parsing, logging and initialization behavior
+- update workflows, pre-commit hooks and framework example
+
+BREAKING CHANGE: configuration loading and initialization now apply stricter validation. ([`8349bb7`](https://github.com/megalus/stela/commit/8349bb745c68202fba143c62915eb967b6861ead))
+
+### Chores
+
+* chore: Potential fix for code scanning alert no. 2: Workflow does not contain permissions
+
+Co-authored-by: Copilot Autofix powered by AI <62310815+github-advanced-security[bot]@users.noreply.github.com> ([`c1e56e5`](https://github.com/megalus/stela/commit/c1e56e5f236b3ee05dc93a9d8c6a433b1b4fcd55))
+
+
 ## v9.0.6 (2026-04-25)
 
 ### Unknown

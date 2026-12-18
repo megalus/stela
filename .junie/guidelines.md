@@ -10,7 +10,7 @@ Always add docstrings in objects with more than seven lines of code. Use Google 
 
 Use `make lint` to check for linter and format errors.
 
-Project python version is 3.12.10.
+Project supports Python 3.11 through 3.15.
 
 This is a public python library hosted in PyPI. All configuration is inside `pyproject.toml` file.
 

@@ -1,5 +1,6 @@
 import importlib
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -9,6 +10,44 @@ from stela.config import StelaOptions
 from stela.exceptions import StelaEnvironmentNotFoundError
 from stela.parsers.dotenv import read_dotenv
 from stela.utils import show_value
+
+_INTERNAL_ENV_KEYS_VAR = "_ORIGINAL_ENVIRON_KEYS"
+_INJECTED_ENV_KEYS: dict[str, str] = {}
+_FINAL_LOADER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$")
+
+
+def _get_forbidden_keys() -> set[str]:
+    """Return environment keys that must never be overwritten by settings.
+
+    System environment variables always take precedence over dotenv files.
+    Keys injected by Stela on a previous load are tracked with their values,
+    so a later dotenv layer can still override them while external changes
+    to ``os.environ`` remain protected.
+    """
+    forbidden = {_INTERNAL_ENV_KEYS_VAR}
+    original_keys = os.environ.get(_INTERNAL_ENV_KEYS_VAR, "")
+    if original_keys:
+        forbidden.update(key for key in original_keys.split(",") if key)
+    for key, value in os.environ.items():
+        if key == _INTERNAL_ENV_KEYS_VAR:
+            continue
+        if _INJECTED_ENV_KEYS.get(key) != value:
+            forbidden.add(key)
+    return forbidden
+
+
+def _write_env_settings(settings: dict[str, Any]) -> None:
+    """Write loaded settings to ``os.environ`` without overwriting system values."""
+    forbidden_keys = _get_forbidden_keys()
+    for key, value in settings.items():
+        if value is None:
+            continue
+        key = str(key)
+        if key == _INTERNAL_ENV_KEYS_VAR or key in forbidden_keys:
+            continue
+        str_value = value if isinstance(value, str) else str(value)
+        os.environ[key] = str_value
+        _INJECTED_ENV_KEYS[key] = str_value
 
 
 @dataclass
@@ -54,17 +93,16 @@ class StelaMain:
     def get_project_settings(self) -> None:
         env_data = self.read_env_files()
 
-        module_path = ".".join(self.options.final_loader.split(".")[:-1])
-        loader_fn = self.options.final_loader.split(".")[-1]
-        module = importlib.import_module(module_path)
+        loader_path = self.options.final_loader
+        if not isinstance(loader_path, str) or not _FINAL_LOADER_PATTERN.fullmatch(loader_path):
+            raise ValueError(f"Invalid final_loader path: {loader_path!r}")
+        module_path = ".".join(loader_path.split(".")[:-1])
+        loader_fn = loader_path.split(".")[-1]
+        # The final_loader option is an intentional extension point validated above.
+        module = importlib.import_module(module_path)  # nosemgrep
         self.settings = getattr(module, loader_fn)(options=self.options, env_data=env_data)
-        # Preserve existing system env values; allow loader to override only dotenv-injected keys
-        forbidden_keys = os.getenv("_ORIGINAL_ENVIRON_KEYS", "").split(",")
-        for k, v in self.settings.items():
-            if v is None:
-                continue
-            if k not in forbidden_keys:
-                os.environ[k] = v
+        self.settings.pop(_INTERNAL_ENV_KEYS_VAR, None)
+        _write_env_settings(self.settings)
         if self.options.show_logs:
             logger.debug(
                 f"Settings after running loader: "
@@ -96,13 +134,8 @@ class StelaMain:
                 filter_logs=self.options.log_filtered_value,
             )
             settings |= env_settings
-        # Preserve existing system env values; allow loader to override only dotenv-injected keys
-        forbidden_keys = os.getenv("_ORIGINAL_ENVIRON_KEYS", "").split(",")
-        for k, v in settings.items():
-            if v is None:
-                continue
-            if k not in forbidden_keys:
-                os.environ[k] = v
+        settings.pop(_INTERNAL_ENV_KEYS_VAR, None)
+        _write_env_settings(settings)
         if self.options.show_logs:
             logger.debug(
                 f"Settings after load all dotenv files: "

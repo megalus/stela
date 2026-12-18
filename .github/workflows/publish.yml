@@ -4,36 +4,41 @@ on:
   push:
     branches: [ main ]
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 jobs:
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     environment:
       name: pypi
     steps:
       - name: Setup | Checkout Project
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
 
       - name: Setup | Force Branch
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
         run: |
-          git checkout -B ${{ github.ref_name }} ${{ github.sha }}
+          git checkout -B "$REF_NAME" "$SHA"
 
       - name: Setup | Install Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.13"
 
       - name: Setup | Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
 
       - name: Release | Python Semantic Release
         id: release
-        uses: python-semantic-release/python-semantic-release@v9.10.0
+        uses: python-semantic-release/python-semantic-release@18399a7209118c6f0bcc923857ef7052cc5de5e3  # v9.10.0
         with:
           build: false
           commit: true
@@ -42,7 +47,7 @@ jobs:
 
       - name: Publish | Checkout released tag
         if: steps.release.outputs.released == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           ref: ${{ steps.release.outputs.tag }}
           fetch-depth: 0
@@ -53,17 +58,20 @@ jobs:
 
       - name: Publish | Upload to PyPI with trusted publishing
         if: steps.release.outputs.released == 'true'
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dist/
 
       - name: Setup | Restore branch context from released tag
         if: steps.release.outputs.released == 'true'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          RELEASED_TAG: ${{ steps.release.outputs.tag }}
         run: |
-          git checkout -B ${{ github.ref_name }} ${{ steps.release.outputs.tag }}
+          git checkout -B "$REF_NAME" "$RELEASED_TAG"
 
       - name: Release | Upload to GitHub Release Assets
-        uses: python-semantic-release/publish-action@v10.3.1
+        uses: python-semantic-release/publish-action@f8a3b2efc2282bc5219b83ba78ac64b69d6e05b9  # v10.3.1
         if: steps.release.outputs.released == 'true'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -71,19 +79,21 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Setup | Checkout Project
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           fetch-depth: 0
 
       - name: Setup | Install Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.13"
 
       - name: Setup | Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
         with:
           enable-cache: true
 

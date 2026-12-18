@@ -85,4 +85,4 @@ pip install stela
 ```
 
 !!! info "Currently this project supports:"
-    * Python 3.11, 3.12 and 3.13
+    * Python 3.11, 3.12, 3.13, 3.14 and 3.15

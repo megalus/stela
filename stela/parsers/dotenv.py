@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from dotenv import dotenv_values, find_dotenv
+from dotenv import dotenv_values
 
 from stela.utils import show_value
 
@@ -44,14 +44,13 @@ def read_dotenv(
         if show_logs:
             logger.debug(f"File {env_file} not found starting at path {path}.")
         return {}
-    logger.info(f"Reading file: {env_path}")  # always log the file being read
-    dotenv_path = find_dotenv(str(env_path), usecwd=True)
-    if not dotenv_path:
+    if not env_path.is_file():
         return {}
+    logger.info(f"Reading file: {env_path}")  # always log the file being read
 
-    env_data = dotenv_values(dotenv_path=dotenv_path, verbose=verbose, encoding=encoding, interpolate=False)
+    env_data = dotenv_values(dotenv_path=env_path, verbose=verbose, encoding=encoding, interpolate=False)
     if env_data and show_logs:
         logger.debug(
-            f"Filtered values from {dotenv_path}: {[f'{k}={show_value(v, filter_logs)}' for k, v in env_data.items()]}"
+            f"Filtered values from {env_path}: {[f'{k}={show_value(v, filter_logs)}' for k, v in env_data.items()]}"
         )
     return env_data

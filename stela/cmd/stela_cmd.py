@@ -30,7 +30,10 @@ def init(default, no_confirm):
     if not no_confirm:
         click.pause("This command will configure stela for your project.\nPress a key to continue.")
     initializer = stela_init.StelaInit(".")
-    initializer.run(default)
+    try:
+        initializer.run(default)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @cli.command()

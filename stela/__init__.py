@@ -5,6 +5,7 @@ use the stela_reload function.
 
 """
 
+import keyword
 import os
 from typing import Any, List
 
@@ -17,6 +18,28 @@ from stela.main import StelaMain
 from stela.utils import evaluate_value, show_value
 
 __version__ = "9.0.6"
+
+_RESERVED_ATTRS = frozenset(
+    {
+        "_locked",
+        "_stela_options",
+        "_stela_data",
+        "current_environment",
+        "default_environment",
+        "get",
+        "get_or_default",
+        "list",
+        "lock",
+    }
+)
+
+
+def _is_valid_attribute_name(name: object, nested: bool = False) -> bool:
+    """Return whether a setting name can be safely exposed as an attribute."""
+    key = str(name)
+    if not key.isidentifier() or keyword.iskeyword(key) or key.startswith("__"):
+        return False
+    return nested or key not in _RESERVED_ATTRS
 
 
 def _get_stela() -> Any:
@@ -33,26 +56,39 @@ def _get_stela() -> Any:
         logger.info("Disabling Stela logs.")
         logger.disable("stela")
 
+    setting_slots: List[str] = []
+    for key in stela_data.settings:
+        key_name = str(key)
+        if _is_valid_attribute_name(key_name) and key_name not in setting_slots:
+            setting_slots.append(key_name)
+
     class Stela:
-        __slots__ = (
-            ["_locked"] + [str(k) for k in stela_data.settings.keys()] if stela_data.settings.keys() else ["_locked"]
-        )
+        __slots__ = ["_locked"] + setting_slots
         _stela_options: StelaOptions = stela_config
         _stela_data: StelaMain = stela_data
 
-        def _get_attributes(self, current_obj: object, data_dict: dict):
+        def _get_attributes(self, current_obj: object, data_dict: dict, nested: bool = False):
             for attr, value in data_dict.items():
+                attr_name = str(attr)
+                if not _is_valid_attribute_name(attr_name, nested=nested):
+                    logger.warning(f"Skipping unsafe or reserved setting name: {attr_name!r}")
+                    continue
                 if isinstance(value, dict):
+                    nested_slots: List[str] = []
+                    for nested_key in value:
+                        nested_name = str(nested_key)
+                        if _is_valid_attribute_name(nested_name, nested=True) and nested_name not in nested_slots:
+                            nested_slots.append(nested_name)
 
                     class StelaNestedObj:
-                        __slots__ = [str(k) for k in value.keys()]
+                        __slots__ = nested_slots
 
                     nested_obj = StelaNestedObj()
-                    self._get_attributes(current_obj=nested_obj, data_dict=value)
-                    setattr(current_obj, attr, nested_obj)
+                    self._get_attributes(current_obj=nested_obj, data_dict=value, nested=True)
+                    setattr(current_obj, attr_name, nested_obj)
                 else:
-                    current_value = evaluate_value(attr, value) if stela_config.evaluate_data else value
-                    setattr(current_obj, attr, current_value)
+                    current_value = evaluate_value(attr_name, value) if stela_config.evaluate_data else value
+                    setattr(current_obj, attr_name, current_value)
 
         @property
         def current_environment(self):
@@ -72,8 +108,8 @@ def _get_stela() -> Any:
             self._locked = True
 
         def __getattribute__(self, item):
-            # return from os.environ if exists
-            if item in os.environ:
+            # return from os.environ if exists and does not shadow the Stela API
+            if item not in _RESERVED_ATTRS and not item.startswith("__") and item in os.environ:
                 value = os.environ[item]
                 logger.debug(f"Using environment value: {item}={show_value(value, stela_config.log_filtered_value)}")
                 return evaluate_value(item, value) if stela_config.evaluate_data else value

@@ -11,11 +11,12 @@ def stela_enable_logs(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
         logger.enable("stela")
-        ret = f(*args, **kwargs)
-        logger.disable("stela")
-        if env._stela_options.show_logs:
-            logger.enable("stela")
-        return ret
+        try:
+            return f(*args, **kwargs)
+        finally:
+            logger.disable("stela")
+            if env._stela_options.show_logs:
+                logger.enable("stela")
 
     return wrapper
 
@@ -28,9 +29,10 @@ def stela_disable_logs(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
         logger.disable("stela")
-        ret = f(*args, **kwargs)
-        if env._stela_options.show_logs:
-            logger.enable("stela")
-        return ret
+        try:
+            return f(*args, **kwargs)
+        finally:
+            if env._stela_options.show_logs:
+                logger.enable("stela")
 
     return wrapper

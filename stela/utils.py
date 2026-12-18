@@ -120,13 +120,25 @@ def merge_dicts(source_dict: Dict[Any, Any], target_dict: Dict[Any, Any]) -> Non
         _merge_dicts(source_dict, target_dict, key)
 
 
-def show_value(value: str, filter_values: bool) -> str:
+def show_value(value: Any, filter_values: bool) -> str:
     """Shows dictionary value as plain text or filtered.
 
     For filtered values with less than 3 characters
-    *** will be printed.
+    *** will be printed. Containers are filtered recursively so nested
+    secrets are not exposed in logs.
 
     """
+    if filter_values and isinstance(value, dict):
+        items = ", ".join(f"{key!r}: {show_value(item, True)}" for key, item in value.items())
+        return "{" + items + "}"
+    if filter_values and isinstance(value, (list, tuple, set, frozenset)):
+        if isinstance(value, list):
+            left, right = "[", "]"
+        elif isinstance(value, tuple):
+            left, right = "(", ")"
+        else:
+            left, right = "{", "}"
+        return left + ", ".join(show_value(item, True) for item in value) + right
     value = str(value)
     if filter_values:
         if len(value) < 4:
@@ -187,7 +199,11 @@ def flatten_dict(d, parent_key="", sep="_"):
     return dict(items)
 
 
-def merge_env(target: dict, env_data=dict[str, Any], separator: str = "_") -> dict[str, Any]:
+def merge_env(
+    target: Dict[str, Any],
+    env_data: Optional[Dict[str, Any]] = None,
+    separator: str = "_",
+) -> Dict[str, Any]:
     """Merge Env Data in target dict.
 
     Target dict can be a nested dictionary, with lower case keys.
@@ -215,7 +231,8 @@ def merge_env(target: dict, env_data=dict[str, Any], separator: str = "_") -> di
     :returns: Dict[str, Any]
     """
     flat_dict = flatten_dict(target, sep=separator)
-    flat_dict.update(env_data)
+    if env_data:
+        flat_dict.update(env_data)
 
     return flat_dict
 
@@ -243,7 +260,7 @@ def evaluate_value(item: str, value: Any) -> Any:
             current_value = json.loads(value)
             logger.debug(f"Using evaluated (json) value for: {item}. Type is: {type(current_value).__name__}")
             return current_value
-        except JSONDecodeError:
+        except (JSONDecodeError, ValueError, RecursionError, MemoryError):
             # Not a valid JSON scalar/object/array; try Python literal eval next
             pass
         # Fallback to Python literal evaluation for values like '1', '3.14', '[1, 2]'
@@ -251,6 +268,6 @@ def evaluate_value(item: str, value: Any) -> Any:
             current_value = literal_eval(value)
             logger.debug(f"Using evaluated (literal) value for: {item}. Type is: {type(current_value).__name__}")
             return current_value
-        except (ValueError, SyntaxError):
+        except (ValueError, SyntaxError, TypeError, RecursionError, MemoryError):
             return value
     return value

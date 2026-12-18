@@ -19,8 +19,8 @@ class StelaFileReader:
         :param filepath: Path instance
         :return: Dict
         """
-        config = configparser.ConfigParser()
-        config.read(filepath)
+        config = configparser.ConfigParser(interpolation=None)
+        config.read(filepath, encoding="utf-8")
         ini_settings: Dict[Any, Any] = {}
         for main_key in config.keys():
             ini_settings[main_key] = {}

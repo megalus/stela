@@ -45,6 +45,8 @@ New to multi-environment setups? Start with the Quick Setup guide: https://megal
 pip install stela
 ```
 
+Stela supports Python 3.11 through 3.15.
+
 ### Development
 
 ```bash

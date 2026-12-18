@@ -47,8 +47,17 @@ class StelaOptions:
         else:
             environment_name = f"STELA_{normalized_key}"
         value = os.getenv(environment_name, file_settings.get(key, default))
-        if value and isinstance(value, str) and isinstance(default, bool):
-            return value.lower() == "true"
+        if isinstance(default, bool):
+            if isinstance(value, bool):
+                return value
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized in {"true", "1", "yes", "on"}:
+                    return True
+                if normalized in {"false", "0", "no", "off", ""}:
+                    return False
+                return default
+            return bool(value)
         return value
 
     @classmethod

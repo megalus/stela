@@ -4,7 +4,7 @@ from loguru import logger
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
-from stela.utils import read_env
+from stela.utils import read_env, show_value
 
 
 def stela_env_settings(settings: BaseSettings) -> dict[str, Any]:
@@ -13,7 +13,7 @@ def stela_env_settings(settings: BaseSettings) -> dict[str, Any]:
     """
 
     delimiter = settings.config.get("env_nested_delimiter") or ""
-    log_settings = settings.config.get("env_nested_delimiter") or False
+    log_settings = settings.config.get("log_stela_settings") or False
 
     # Ask Stela to read envs as per his configuration
     env = read_env()
@@ -24,7 +24,10 @@ def stela_env_settings(settings: BaseSettings) -> dict[str, Any]:
         data = {var.lower(): env.get(var) for var in env.list()}
 
     if log_settings:
-        logger.debug(f"Stela settings dict are: {data}")
+        options = getattr(env, "_stela_options", None)
+        filter_values = getattr(options, "log_filtered_value", True)
+        filtered_data = {key: show_value(value, filter_values) for key, value in data.items()}
+        logger.debug(f"Stela settings dict are: {filtered_data}")
 
     return data
 
